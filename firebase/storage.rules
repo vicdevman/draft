@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Draft — Firebase Storage rules.
+// Public brand assets are server-written; user uploads are images only.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{uid}/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /public/{allPaths=**} {
+      allow read: if true;
+      allow write: if false; // server only
+    }
+
+    match /exports/{uid}/{allPaths=**} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false; // server only, signed URLs
+    }
+  }
+}

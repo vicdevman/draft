@@ -1,0 +1,163 @@
+rules_version = '2';
+
+// Draft — Firestore security rules.
+// Rules are the last line of defence; server actions re-check ownership.
+// The access matrix and caveats live in docs/05-data-model.md §5.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function deskOwner(deskId) {
+      return signedIn() &&
+        get(/databases/$(database)/documents/desks/$(deskId)).data.ownerId == request.auth.uid;
+    }
+
+    function deskIsPublic(deskId) {
+      let d = get(/databases/$(database)/documents/desks/$(deskId)).data;
+      return d.visibility == 'public' && d.status == 'active';
+    }
+
+    // ── Users and their private subcollections ──────────────────────────
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create: if isSelf(uid);
+      allow update: if isSelf(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+             .hasAny(['plan', 'unreadCount', 'deletedAt', 'createdAt']);
+      allow delete: if false; // account deletion is a server job
+
+      match /notifications/{id} {
+        allow read, update: if isSelf(uid);
+        allow create, delete: if false; // server only
+      }
+
+      match /inbox/{briefId} {
+        allow read: if isSelf(uid);
+        allow update: if isSelf(uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['readAt', 'savedAt']);
+        allow create, delete: if false;
+      }
+
+      match /saves/{briefId} {
+        allow read, write: if isSelf(uid);
+      }
+
+      match /usage/{doc=**} {
+        allow read: if isSelf(uid) || isAdmin();
+        allow write: if false;
+      }
+    }
+
+    // ── Desks ───────────────────────────────────────────────────────────
+    match /desks/{deskId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.ownerId == request.auth.uid)
+        || (resource.data.visibility == 'public' && resource.data.status == 'active');
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'draft'
+        && request.resource.data.schemaVersion == 1;
+
+      allow update, delete: if isAdmin()
+        || (signedIn() && resource.data.ownerId == request.auth.uid);
+
+      match /runs/{runId} {
+        allow read: if isAdmin() || deskOwner(deskId);
+        allow write: if false; // engine only
+
+        match /steps/{stepId} {
+          allow read: if isAdmin() || deskOwner(deskId);
+          allow write: if false;
+        }
+
+        match /evidence/{sid} {
+          allow read: if isAdmin() || deskOwner(deskId);
+          allow write: if false;
+        }
+      }
+
+      match /ledger/{entryId} {
+        allow read: if isAdmin() || deskOwner(deskId);
+        allow write: if false;
+      }
+
+      match /stats/{date} {
+        allow read: if isAdmin() || deskOwner(deskId);
+        allow write: if false;
+      }
+
+      match /counters/{shard} {
+        allow read: if false;
+        allow write: if false;
+      }
+    }
+
+    // ── Briefs ──────────────────────────────────────────────────────────
+    match /briefs/{briefId} {
+      allow read: if isAdmin()
+        || (resource.data.status == 'published' && resource.data.visibility == 'public')
+        || (signedIn() && resource.data.ownerId == request.auth.uid)
+        || (signedIn() && resource.data.status == 'published' && exists(
+             /databases/$(database)/documents/subscriptions/$(request.auth.uid + '_' + resource.data.deskId)
+           ));
+      allow write: if false; // server only
+    }
+
+    // ── Subscriptions ───────────────────────────────────────────────────
+    match /subscriptions/{subId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'active'
+        && subId == request.auth.uid + '_' + request.resource.data.deskId;
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['deskId', 'userId']);
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // ── Deliveries ──────────────────────────────────────────────────────
+    match /deliveries/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ── Feedback ────────────────────────────────────────────────────────
+    match /feedback/{id} {
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if false;
+    }
+
+    // ── Reports ─────────────────────────────────────────────────────────
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.reporterId == request.auth.uid;
+      allow read: if isAdmin() || (signedIn() && resource.data.reporterId == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // ── Config and caches ───────────────────────────────────────────────
+    match /config/{doc} {
+      allow read: if true; // feature flags only; never secrets
+      allow write: if isAdmin();
+    }
+
+    match /sourceCache/{id} {
+      allow read, write: if false; // server only
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@draft/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Draft research engine skeleton — Cloud Run HTTP service",
+  "scripts": {
+    "dev": "tsx watch index.ts",
+    "start": "tsx index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "tsx": "^4.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  }
+}
