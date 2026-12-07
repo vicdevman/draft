@@ -1,71 +1,44 @@
-"use client";
+import { Archive, Pause, Play, RotateCcw, Trash2 } from "lucide-react";
+import { deleteDesk, runNow, setDeskStatus } from "@/app/actions/desks";
+import { ActionButton } from "@/components/ui/action-button";
+import type { Desk } from "@/shared/types";
 
-import { useState } from "react";
-import { Check, Loader2, Pause, Play } from "lucide-react";
-import type { DeskStatus } from "@/lib/types";
-import { cn } from "@/lib/utils";
-
-export function DeskControls({
-  status,
-  className,
-}: {
-  status: DeskStatus;
-  className?: string;
-}) {
-  const [paused, setPaused] = useState(status === "paused");
-  const [running, setRunning] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-
-  function runNow() {
-    setRunning(true);
-    setNote(null);
-    window.setTimeout(() => {
-      setRunning(false);
-      setNote("Run queued. Scouting sources — the brief will land in your inbox.");
-    }, 2200);
-  }
-
+export function DeskControls({ desk, busy }: { desk: Desk; busy: boolean }) {
   return (
-    <div className={cn("flex flex-col items-start gap-2 sm:items-end", className)}>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={runNow}
-          disabled={running || paused}
-          className="inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-[12.5px] font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {running ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : (
+    <div className="flex flex-wrap items-start gap-2">
+      {desk.status !== "archived" ? (
+        <>
+          <ActionButton action={runNow.bind(null, desk.id)} disabled={busy}>
             <Play className="size-3.5" />
-          )}
-          {running ? "Researching…" : "Run now"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setPaused((value) => !value);
-            setNote(null);
-          }}
-          className="inline-flex items-center gap-2 rounded-lg border border-border-strong bg-surface px-4 py-2.5 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-accent"
-        >
-          {paused ? <Play className="size-3.5 text-success" /> : <Pause className="size-3.5" />}
-          {paused ? "Resume desk" : "Pause desk"}
-        </button>
-      </div>
-      <p
-        className={cn(
-          "flex min-h-4 items-center gap-1.5 text-[11px]",
-          note ? "text-muted-foreground" : "text-faint-foreground",
-        )}
-        aria-live="polite"
+            {busy ? "Researching…" : "Run now"}
+          </ActionButton>
+          <ActionButton action={setDeskStatus.bind(null, desk.id, desk.status === "paused" ? "active" : "paused")} variant="secondary">
+            {desk.status === "paused" ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+            {desk.status === "paused" ? "Resume" : "Pause"}
+          </ActionButton>
+          <ActionButton
+            action={setDeskStatus.bind(null, desk.id, "archived")}
+            variant="secondary"
+            confirm="Archive this desk? It stops running and leaves the public directory."
+          >
+            <Archive className="size-3.5" />
+            Archive
+          </ActionButton>
+        </>
+      ) : (
+        <ActionButton action={setDeskStatus.bind(null, desk.id, "active")} variant="secondary">
+          <RotateCcw className="size-3.5" />
+          Restore
+        </ActionButton>
+      )}
+      <ActionButton
+        action={deleteDesk.bind(null, desk.id)}
+        variant="danger"
+        confirm="Delete this desk and all of its briefs? This cannot be undone."
       >
-        {note ? <Check className="size-3 text-success" /> : null}
-        {note ??
-          (paused
-            ? "Paused. No runs will be scheduled."
-            : "Manual runs do not change the schedule.")}
-      </p>
+        <Trash2 className="size-3.5" />
+        Delete
+      </ActionButton>
     </div>
   );
 }

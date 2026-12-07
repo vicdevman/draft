@@ -2,7 +2,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpRight,
-  CalendarClock,
   Check,
   FileSearch,
   Globe2,
@@ -17,7 +16,8 @@ import {
 } from "lucide-react";
 import { BriefCard } from "@/components/brief/brief-card";
 import { DeskCard } from "@/components/desk/desk-card";
-import { getDeskById, getLatestBriefs, getPublicDesks } from "@/lib/demo-data";
+import { getDeskBriefs, getPublicDesks } from "@/lib/server/data";
+import type { Brief, Desk } from "@/shared/types";
 
 const steps = [
   {
@@ -28,17 +28,17 @@ const steps = [
   {
     number: "02",
     title: "Set the rhythm",
-    body: "Daily, weekly, or weekdays. Choose the time and timezone. The desk runs whether you remember or not.",
+    body: "Daily, weekdays, or weekly. Choose the time and timezone. The desk runs whether you remember or not.",
   },
   {
     number: "03",
     title: "Read what cleared the bar",
-    body: "Every brief leads with what changed, why it matters, and what to watch. Sources are inline.",
+    body: "Every brief leads with what changed, why it matters, and what to watch, with its sources.",
   },
   {
     number: "04",
     title: "Keep it private, or publish it",
-    body: "Flip a desk public and it becomes a page anyone can subscribe to. Email, in-app, push.",
+    body: "Flip a desk public and it becomes a page anyone can subscribe to, in-app and by email.",
   },
 ];
 
@@ -50,7 +50,7 @@ const features = [
   },
   {
     icon: ShieldCheck,
-    title: "Sources on every claim.",
+    title: "Sources on every item.",
     body: "A separate audit pass checks the draft against the evidence pack. Unsupported claims are cut, not softened.",
   },
   {
@@ -63,15 +63,29 @@ const features = [
 const channels = [
   { icon: Inbox, label: "In-app inbox", note: "The canonical record" },
   { icon: Mail, label: "Email digest", note: "One calm email, not twelve" },
-  { icon: CalendarClock, label: "Web push", note: "Opt-in, quiet by default" },
   { icon: Users, label: "Subscriptions", note: "One run, many readers" },
 ];
 
-export default function HomePage() {
-  const latestBriefs = getLatestBriefs().slice(0, 2);
-  const publicDesks = getPublicDesks().filter(
-    (desk) => desk.status === "active" && desk.subscribers > 0,
-  );
+export const dynamic = "force-dynamic";
+
+/** Real published public briefs. The landing page still renders if the database is unreachable. */
+async function showcase(): Promise<{ desks: Desk[]; briefs: Brief[] }> {
+  try {
+    const desks = (await getPublicDesks()).filter((desk) => desk.issueCount > 0).slice(0, 4);
+    const briefs = (await Promise.all(desks.map((desk) => getDeskBriefs(desk.id, 5))))
+      .flatMap((list) => list.filter((brief) => brief.status === "published").slice(0, 1))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 2);
+    return { desks, briefs };
+  } catch (error) {
+    console.error("landing_showcase", error);
+    return { desks: [], briefs: [] };
+  }
+}
+
+export default async function HomePage() {
+  const { desks: publicDesks, briefs: latestBriefs } = await showcase();
+  const featured = latestBriefs[0];
 
   return (
     <>
@@ -81,7 +95,7 @@ export default function HomePage() {
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               <span className="size-1.5 rounded-full bg-primary" />
-              Plan phase · sample build
+              Open beta
             </p>
 
             <h1 className="mt-6 text-balance font-serif text-[54px] leading-[0.98] tracking-[-0.03em] text-foreground sm:text-[78px]">
@@ -98,77 +112,52 @@ export default function HomePage() {
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
-                href="/inbox"
+                href="/desks/new"
                 className="inline-flex items-center gap-2 rounded-lg bg-foreground px-5 py-3 text-[13.5px] font-semibold text-background transition-opacity hover:opacity-90"
               >
-                Open the sample app
+                Build your first desk
                 <ArrowUpRight className="size-4" />
               </Link>
               <Link
-                href="/b/b_three_lagos_banks"
+                href="/discover"
                 className="inline-flex items-center gap-2 rounded-lg border border-border-strong bg-surface px-5 py-3 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-accent"
               >
-                Read a sample brief
+                Browse public desks
                 <ArrowRight className="size-4" />
               </Link>
             </div>
 
             <p className="mt-4 flex items-center gap-1.5 text-[11.5px] text-faint-foreground">
               <Lock className="size-3" />
-              Private by default. Public when it&apos;s good. No credit card.
+              Private by default. Free during beta.
             </p>
           </div>
 
-          {/* Hero brief */}
-          <div className="relative">
-            <div className="absolute -inset-3 rounded-[28px] border border-border/50 bg-surface/40" />
-            <div className="relative rounded-2xl border border-border-strong bg-surface p-6 shadow-[0_30px_80px_-60px_rgba(50,35,20,0.6)]">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
-                  African Fintech
-                </p>
-                <span className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] text-faint-foreground">
-                  Issue 24
-                </span>
-              </div>
-
-              <h2 className="mt-4 text-balance font-serif text-[27px] leading-[1.08] tracking-[-0.02em] text-foreground">
-                Three Lagos banks shipped the same API in eight days
-              </h2>
-              <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
-                What the convergence means for anyone building payments in Nigeria.
-              </p>
-
-              <div className="mt-5 space-y-3 border-t border-border/70 pt-4">
-                {[
-                  "The convergence nobody announced",
-                  "The licensing change behind the timing",
-                  "The float question",
-                ].map((item, index) => (
-                  <div key={item} className="flex items-start gap-3">
-                    <span className="mt-0.5 font-mono text-[10px] text-faint-foreground">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <p className="text-[12.5px] leading-snug text-foreground/80">{item}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-5 flex items-center justify-between border-t border-border/70 pt-4 text-[10.5px] text-faint-foreground">
-                <span>6 min read · 5 sources · audited</span>
-                <span className="inline-flex items-center gap-1 text-primary">
-                  Read <ArrowUpRight className="size-3" />
-                </span>
-              </div>
+          {/* Latest real public brief, or the shape every brief takes */}
+          <div className="rounded-2xl border border-border-strong bg-surface p-6 shadow-[0_30px_80px_-60px_rgba(50,35,20,0.6)]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
+              {featured ? `${featured.deskTitle} · Issue ${featured.issueNumber}` : "What a brief contains"}
+            </p>
+            <h2 className="mt-4 text-balance font-serif text-[27px] leading-[1.08] tracking-[-0.02em] text-foreground">
+              {featured ? featured.title : "One question. A short answer you can check."}
+            </h2>
+            <div className="mt-5 space-y-3 border-t border-border/70 pt-4">
+              {(featured
+                ? featured.items.slice(0, 3).map((item) => item.heading)
+                : ["What changed since the last issue", "Why each item matters to your question", "The sources behind every item"]
+              ).map((item, index) => (
+                <div key={item} className="flex items-start gap-3">
+                  <span className="mt-0.5 font-mono text-[10px] text-faint-foreground">{String(index + 1).padStart(2, "0")}</span>
+                  <p className="text-[12.5px] leading-snug text-foreground/80">{item}</p>
+                </div>
+              ))}
             </div>
-
-            <div className="relative mt-3 flex items-center gap-2 rounded-xl border border-border bg-surface/90 px-4 py-3">
-              <span className="size-1.5 rounded-full bg-success" />
-              <p className="text-[11.5px] text-muted-foreground">
-                <span className="font-medium text-foreground">Quiet today:</span> Climate Capital
-                skipped — only two independent sources cleared the bar.
-              </p>
-            </div>
+            {featured ? (
+              <Link href={`/b/${featured.id}`} className="mt-5 flex items-center justify-between border-t border-border/70 pt-4 text-[11px] text-faint-foreground">
+                <span>{featured.readingTimeMin} min read · {featured.sources.length} sources</span>
+                <span className="inline-flex items-center gap-1 text-primary">Read <ArrowUpRight className="size-3" /></span>
+              </Link>
+            ) : null}
           </div>
         </div>
       </section>
@@ -222,45 +211,24 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Sample briefs */}
+      {/* Delivery */}
       <section className="border-y border-border/60 bg-surface/50">
         <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-faint-foreground">
-                What arrives
-              </p>
-              <h2 className="mt-3 font-serif text-[40px] leading-[1.02] tracking-[-0.025em] text-foreground sm:text-[48px]">
-                Short enough to read.
-                <br />
-                Specific enough to use.
-              </h2>
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-faint-foreground">What arrives</p>
+          <h2 className="mt-3 font-serif text-[40px] leading-[1.02] tracking-[-0.025em] text-foreground sm:text-[48px]">
+            Short enough to read.
+            <br />
+            Specific enough to use.
+          </h2>
+          {latestBriefs.length ? (
+            <div className="mt-8 grid gap-4 lg:grid-cols-2">
+              {latestBriefs.map((brief) => (
+                <BriefCard key={brief.id} brief={brief} />
+              ))}
             </div>
-            <Link
-              href="/inbox"
-              className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-foreground hover:text-primary"
-            >
-              Open the inbox
-              <ArrowRight className="size-3.5" />
-            </Link>
-          </div>
+          ) : null}
 
-          <div className="mt-8 grid gap-4 lg:grid-cols-2">
-            {latestBriefs.map((brief, index) => {
-              const desk = getDeskById(brief.deskId);
-              if (!desk) return null;
-              return (
-                <BriefCard
-                  key={brief.id}
-                  brief={brief}
-                  desk={desk}
-                  unread={index === 0}
-                />
-              );
-            })}
-          </div>
-
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {channels.map((channel) => (
               <div
                 key={channel.label}
@@ -296,7 +264,7 @@ export default function HomePage() {
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               {[
                 "Retrieval and writing are separate calls",
-                "Every claim links to a numbered source",
+                "Every item links to numbered sources",
                 "A fresh context audits the draft",
                 "The desk can skip — and says why",
               ].map((item) => (
@@ -320,17 +288,15 @@ export default function HomePage() {
             <div className="mt-5 space-y-2 rounded-xl border border-border bg-surface-sunken/60 p-3">
               <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
                 <span className="size-1.5 rounded-full bg-faint-foreground" />
-                <span className="font-medium text-foreground">Quiet today.</span> 14 signals found,
-                none cleared the bar.
-              </p>
-              <p className="pl-3.5 text-[10.5px] leading-relaxed text-faint-foreground">
-                Best candidate scored 48/55 — press release only, no independent confirmation.
+                <span className="font-medium text-foreground">Quiet runs</span> are recorded with the reason.
               </p>
             </div>
           </div>
         </div>
       </section>
 
+      {publicDesks.length ? (
+      <>
       {/* Public desks */}
       <section className="border-y border-border/60 bg-surface/50">
         <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8">
@@ -343,8 +309,7 @@ export default function HomePage() {
                 Subscribe to someone&apos;s taste.
               </h2>
               <p className="mt-3 max-w-[58ch] text-[14px] leading-relaxed text-muted-foreground">
-                An expert sets the question and the standards. The agent does the reading. You get a
-                brief that sounds like the person you trust, not a generic summary.
+                A curator sets the question and the standards. The desk does the reading. You get the brief.
               </p>
             </div>
             <Link
@@ -358,93 +323,14 @@ export default function HomePage() {
 
           <div className="mt-8 grid gap-4 md:grid-cols-2">
             {publicDesks.map((desk) => (
-              <DeskCard key={desk.id} desk={desk} />
+              <DeskCard key={desk.id} desk={desk} href={`/d/${desk.slug}`} />
             ))}
           </div>
         </div>
       </section>
 
-      {/* Pricing teaser */}
-      <section id="pricing" className="scroll-mt-20">
-        <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8">
-          <div className="grid gap-10 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-16">
-            <div>
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-faint-foreground">
-                Pricing
-              </p>
-              <h2 className="mt-3 text-balance font-serif text-[40px] leading-[1.02] tracking-[-0.025em] text-foreground sm:text-[48px]">
-                Free to start.
-                <br />
-                Cheap to keep.
-              </h2>
-              <p className="mt-4 text-[14px] leading-relaxed text-muted-foreground">
-                One private desk, weekly, is free. Pro adds daily desks, custom sources, and push.
-                Creators publish public desks and keep the audience.
-              </p>
-              <p className="mt-4 text-[11.5px] text-faint-foreground">
-                Billing is off during the plan phase. These are the target prices.
-              </p>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              {[
-                {
-                  name: "Free",
-                  price: "$0",
-                  note: "One private desk",
-                  items: ["Weekly cadence", "5 items per brief", "Inbox + email", "30-day archive"],
-                  accent: false,
-                },
-                {
-                  name: "Pro",
-                  price: "$9",
-                  note: "For people who get paid to know",
-                  items: ["5 private desks", "Daily cadence", "Custom sources", "Push + full archive"],
-                  accent: true,
-                },
-                {
-                  name: "Creator",
-                  price: "$19",
-                  note: "Publish a desk",
-                  items: ["Unlimited public desks", "Subscriber analytics", "Approval workflow", "Paid desks later"],
-                  accent: false,
-                },
-              ].map((plan) => (
-                <div
-                  key={plan.name}
-                  className={
-                    plan.accent
-                      ? "relative rounded-2xl border border-primary/40 bg-surface p-5 shadow-[0_20px_50px_-40px_rgba(120,50,20,0.5)]"
-                      : "rounded-2xl border border-border bg-surface p-5"
-                  }
-                >
-                  <div className="flex items-center justify-between">
-                    <p className="text-[12px] font-semibold text-foreground">{plan.name}</p>
-                    {plan.accent ? (
-                      <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-primary">
-                        Popular
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-4 font-serif text-[38px] leading-none text-foreground">
-                    {plan.price}
-                    <span className="ml-1 text-[12px] font-sans text-faint-foreground">/mo</span>
-                  </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{plan.note}</p>
-                  <ul className="mt-4 space-y-2">
-                    {plan.items.map((item) => (
-                      <li key={item} className="flex items-start gap-2 text-[11.5px] text-foreground/75">
-                        <Check className="mt-0.5 size-3 shrink-0 text-primary" />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+      </>
+      ) : null}
 
       {/* CTA */}
       <section className="border-t border-border/60">

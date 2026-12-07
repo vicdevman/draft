@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
-import type { DeskStatus, RunStatus } from "@/lib/types";
+import type { BriefStatus, DeskStatus, RunStatus } from "@/shared/types";
 
-type StatusValue = DeskStatus | RunStatus | "published" | "in_review";
+type StatusValue = DeskStatus | RunStatus | BriefStatus | "private";
 
 const statusMap: Record<
   StatusValue,
@@ -9,7 +9,9 @@ const statusMap: Record<
 > = {
   active: { label: "Active", dot: "bg-success", className: "text-foreground" },
   paused: { label: "Paused", dot: "bg-warning", className: "text-muted-foreground" },
-  draft: { label: "Draft", dot: "bg-border-strong", className: "text-muted-foreground" },
+  private: { label: "Private", dot: "bg-border-strong", className: "text-muted-foreground" },
+  queued: { label: "Queued", dot: "bg-primary animate-pulse", className: "text-foreground" },
+  rejected: { label: "Rejected", dot: "bg-border-strong", className: "text-muted-foreground" },
   archived: { label: "Archived", dot: "bg-border-strong", className: "text-muted-foreground" },
   ready: { label: "Ready", dot: "bg-success", className: "text-foreground" },
   skipped: { label: "Quiet", dot: "bg-faint-foreground", className: "text-muted-foreground" },
@@ -39,14 +41,6 @@ export function StatusChip({
     >
       <span className={cn("size-1.5 rounded-full", config.dot)} />
       {label ?? config.label}
-    </span>
-  );
-}
-
-export function SampleChip() {
-  return (
-    <span className="inline-flex items-center rounded-full border border-border bg-surface-sunken px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-faint-foreground">
-      Sample
     </span>
   );
 }

@@ -1,139 +1,87 @@
 import Link from "next/link";
-import { ArrowRight, CalendarClock, CheckCircle2, CircleSlash, Plus } from "lucide-react";
+import type { Metadata } from "next";
+import { CircleSlash, Plus } from "lucide-react";
+import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
-import { StatusChip } from "@/components/app/status-chip";
 import { BriefCard } from "@/components/brief/brief-card";
-import { desks, getDeskById, getLatestBriefs, runs } from "@/lib/demo-data";
+import { RunWatcher } from "@/components/desk/run-watcher";
+import { buttonClass } from "@/lib/button-class";
+import { formatDateTime } from "@/lib/format";
+import { requireUser } from "@/lib/server/auth";
+import { getInbox, getOwnDesks, getRuns } from "@/lib/server/data";
 
-export default function InboxPage() {
-  const latestBriefs = getLatestBriefs();
-  const quietRuns = runs.filter((run) => run.status === "skipped");
-  const activeDesks = desks.filter((desk) => desk.status === "active");
-  const dueToday = activeDesks.length;
+export const metadata: Metadata = { title: "Inbox" };
+
+export default async function InboxPage() {
+  const user = await requireUser("/inbox");
+  const [rows, desks] = await Promise.all([getInbox(user.id), getOwnDesks(user.id)]);
+  const latestRuns = await Promise.all(
+    desks.filter((d) => d.status !== "archived").map(async (desk) => ({ desk, run: (await getRuns(desk.id, 1))[0] })),
+  );
+  const working = latestRuns.filter(({ run }) => run?.status === "queued" || run?.status === "running");
+  const quiet = latestRuns.filter(({ run }) => run?.status === "skipped" || run?.status === "failed");
 
   return (
     <div className="space-y-8">
+      <RunWatcher active={working.length > 0} />
       <PageHeader
-        eyebrow="Tuesday, 17 November"
+        eyebrow={formatDateTime(new Date().toISOString(), user.timezone)}
         title="Inbox"
-        description="Two briefs waiting. Two desks were quiet. One schedule is paused."
         actions={
-          <>
-            <Link
-              href="/desks/new"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-accent"
-            >
-              <Plus className="size-3.5 text-primary" />
-              New desk
-            </Link>
-            <Link
-              href="/settings"
-              className="hidden rounded-lg bg-foreground px-3.5 py-2 text-[12.5px] font-semibold text-background transition-opacity hover:opacity-90 sm:inline-flex"
-            >
-              Delivery settings
-            </Link>
-          </>
+          <Link href="/desks/new" className={buttonClass("secondary")}>
+            <Plus className="size-3.5 text-primary" />
+            New desk
+          </Link>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[
-          { label: "Briefs waiting", value: "2", note: "Across 2 desks", icon: CheckCircle2 },
-          { label: "Desks active", value: String(activeDesks.length), note: "1 paused", icon: CalendarClock },
-          { label: "Quiet runs", value: String(quietRuns.length), note: "Skipped with a reason", icon: CircleSlash },
-        ].map((stat) => (
-          <div key={stat.label} className="rounded-xl border border-border bg-surface p-4">
-            <div className="flex items-center justify-between">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint-foreground">
-                {stat.label}
-              </p>
-              <stat.icon className="size-3.5 text-primary" />
-            </div>
-            <p className="mt-2 font-serif text-[30px] leading-none text-foreground">{stat.value}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">{stat.note}</p>
-          </div>
-        ))}
-      </div>
+      {working.map(({ desk }) => (
+        <p key={desk.id} className="rounded-xl border border-primary/30 bg-surface px-4 py-3 text-[12.5px]">
+          <span className="mr-2 inline-block size-1.5 animate-pulse rounded-full bg-primary" />
+          Researching <Link href={`/desks/${desk.id}`} className="font-semibold">{desk.title}</Link>. This usually takes a few minutes.
+        </p>
+      ))}
 
       <section className="space-y-4">
-        <div className="flex items-end justify-between">
-          <div>
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-faint-foreground">
-              Today
-            </p>
-            <p className="mt-1 text-[12.5px] text-muted-foreground">
-              2 new briefs · {dueToday} desks ran
-            </p>
-          </div>
-          <Link
-            href="/desks"
-            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-muted-foreground hover:text-foreground"
-          >
-            Manage desks
-            <ArrowRight className="size-3" />
-          </Link>
-        </div>
-
-        {latestBriefs.map((brief, index) => {
-          const desk = getDeskById(brief.deskId);
-          if (!desk) return null;
-          return (
-            <BriefCard key={brief.id} brief={brief} desk={desk} unread={index === 0} />
-          );
-        })}
+        {rows.length ? (
+          rows.map(({ entry, brief, isPrivate }) => (
+            <BriefCard key={brief.id} brief={brief} timezone={user.timezone} isPrivate={isPrivate} unread={!entry.readAt} />
+          ))
+        ) : (
+          <EmptyState title="No briefs yet.">
+            {desks.length ? (
+              <p>Your desks will file here. You can also run one now from its studio.</p>
+            ) : (
+              <>
+                <p>Create a desk and its first research run starts straight away.</p>
+                <div className="flex gap-2">
+                  <Link href="/desks/new" className={buttonClass()}>Build a desk</Link>
+                  <Link href="/discover" className={buttonClass("secondary")}>Browse public desks</Link>
+                </div>
+              </>
+            )}
+          </EmptyState>
+        )}
       </section>
 
-      {quietRuns.length ? (
-        <section className="rounded-2xl border border-border bg-surface/60">
-          <div className="border-b border-border/70 px-5 py-3.5">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-faint-foreground">
-              Quiet runs
-            </p>
-            <p className="mt-0.5 text-[11.5px] text-muted-foreground">
-              A skipped run is a working system, not a broken one.
-            </p>
-          </div>
-          <ul className="divide-y divide-border/70">
-            {quietRuns.map((run) => {
-              const desk = getDeskById(run.deskId);
-              if (!desk) return null;
-              return (
-                <li key={run.id} className="px-5 py-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusChip status="skipped" label="Quiet" />
-                    <Link
-                      href={`/desks/${desk.id}`}
-                      className="text-[12.5px] font-semibold text-foreground hover:text-primary"
-                    >
-                      {desk.title}
-                    </Link>
-                    <span className="text-[11px] text-faint-foreground">{run.startedLabel}</span>
-                  </div>
-                  <p className="mt-2 max-w-3xl text-[12.5px] leading-relaxed text-muted-foreground">
-                    {run.skipReason}
-                  </p>
-                </li>
-              );
-            })}
+      {quiet.length ? (
+        <section>
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-faint-foreground">Quiet desks</p>
+          <ul className="mt-2 divide-y divide-border/70 rounded-2xl border border-border bg-surface">
+            {quiet.map(({ desk, run }) => (
+              <li key={desk.id}>
+                <Link href={`/desks/${desk.id}`} className="flex items-start gap-3 p-4">
+                  <CircleSlash className="mt-0.5 size-4 shrink-0 text-faint-foreground" />
+                  <span className="text-[12.5px]">
+                    <span className="font-semibold">{desk.title}</span>
+                    <span className="block text-muted-foreground">{run.note}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
           </ul>
         </section>
       ) : null}
-
-      <section className="flex flex-col gap-4 rounded-2xl border border-dashed border-border-strong bg-surface/40 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-[13px] font-semibold text-foreground">What should your desk watch?</p>
-          <p className="mt-1 text-[12px] text-muted-foreground">
-            Build one in under two minutes. Private by default.
-          </p>
-        </div>
-        <Link
-          href="/desks/new"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-4 py-2.5 text-[12.5px] font-semibold text-background transition-opacity hover:opacity-90"
-        >
-          Create a desk
-          <ArrowRight className="size-3.5" />
-        </Link>
-      </section>
     </div>
   );
 }

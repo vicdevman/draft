@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Search, X } from "lucide-react";
 import { DeskCard } from "@/components/desk/desk-card";
 import { cn } from "@/lib/utils";
-import type { Desk } from "@/lib/types";
+import type { Desk } from "@/shared/types";
 
 const categories = [
   { id: "all", label: "All desks", match: () => true },
@@ -25,7 +25,7 @@ const categories = [
     id: "climate",
     label: "Climate",
     match: (desk: Desk) =>
-      /climate|energy|grid/i.test(`${desk.title} ${desk.tagline} ${desk.topics.join(" ")}`),
+      /climate|energy|grid/i.test(`${desk.title} ${desk.intent} ${desk.topics.join(" ")}`),
   },
   {
     id: "biotech",
@@ -45,12 +45,12 @@ export function DiscoverBrowser({ desks }: { desks: Desk[] }) {
     .filter((desk) => activeCategory.match(desk))
     .filter((desk) =>
       normalized
-        ? `${desk.title} ${desk.tagline} ${desk.intent} ${desk.topics.join(" ")}`
+        ? `${desk.title} ${desk.intent} ${desk.topics.join(" ")}`
             .toLowerCase()
             .includes(normalized)
         : true,
     )
-    .sort((a, b) => b.subscribers - a.subscribers);
+    .sort((a, b) => b.subscriberCount - a.subscriberCount);
 
   return (
     <section>
@@ -113,7 +113,7 @@ export function DiscoverBrowser({ desks }: { desks: Desk[] }) {
       {visible.length ? (
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {visible.map((desk) => (
-            <DeskCard key={desk.id} desk={desk} />
+            <DeskCard key={desk.id} desk={desk} href={`/d/${desk.slug}`} />
           ))}
         </div>
       ) : (

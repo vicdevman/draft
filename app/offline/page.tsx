@@ -19,11 +19,10 @@ export default function OfflinePage() {
           Offline
         </p>
         <h1 className="mt-2 text-balance font-serif text-[40px] leading-[1.02] tracking-[-0.03em] text-foreground">
-          Your last briefs are still here.
+          You are offline.
         </h1>
         <p className="mt-3 text-[13.5px] leading-relaxed text-muted-foreground">
-          Draft can show cached briefs without a connection. New runs, saved items, and delivery
-          settings will sync when you are back online.
+          Draft needs a connection to load your briefs. Try again when you are back online.
         </p>
         <div className="mt-6 flex flex-wrap gap-2.5">
           <Link

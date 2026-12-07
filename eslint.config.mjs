@@ -12,8 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Separate deployable with its own tsconfig.
-    "worker/**",
     // Static service worker, not app code.
     "public/sw.js",
   ]),

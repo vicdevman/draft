@@ -32,54 +32,25 @@ export function MarketingFooter() {
                 Discover
               </Link>
             </li>
-            <li>
-              <Link href="/#pricing" className="hover:text-foreground">
-                Pricing
-              </Link>
-            </li>
           </ul>
         </div>
 
         <div>
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint-foreground">
-            Read
-          </p>
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint-foreground">Legal</p>
           <ul className="space-y-2 text-[13px] text-muted-foreground">
-            <li>
-              <Link href="/b/b_three_lagos_banks" className="hover:text-foreground">
-                Sample brief
-              </Link>
-            </li>
-            <li>
-              <Link href="/d/african-fintech" className="hover:text-foreground">
-                Sample public desk
-              </Link>
-            </li>
-            <li>
-              <span className="cursor-default">The plan (docs/)</span>
-            </li>
+            <li><Link href="/privacy" className="hover:text-foreground">Privacy</Link></li>
+            <li><Link href="/terms" className="hover:text-foreground">Beta terms</Link></li>
           </ul>
         </div>
 
-        <div>
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint-foreground">
-            Status
-          </p>
-          <div className="space-y-2 text-[13px] text-muted-foreground">
-            <p className="inline-flex items-center gap-2">
-              <span className="size-1.5 rounded-full bg-success" />
-              Plan phase · sample data
-            </p>
-            <p className="max-w-[28ch] leading-relaxed">
-              Every brief in this build is illustrative. Nothing here is reporting.
-            </p>
-          </div>
-        </div>
+        <p className="max-w-[28ch] text-[13px] leading-relaxed text-muted-foreground">
+          Briefs are written by AI from linked sources. Check important facts at the source.
+        </p>
       </div>
 
       <div className="border-t border-border/70">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-5 py-5 text-[12px] text-faint-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p>© 2026 Draft. Working name.</p>
+          <p>© 2026 Draft. Beta.</p>
           <p>Built for people who get paid to know things.</p>
         </div>
       </div>

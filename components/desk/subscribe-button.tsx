@@ -1,33 +1,37 @@
-"use client";
-
-import { useState } from "react";
+import Link from "next/link";
 import { Bell, Check } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { setSubscribed } from "@/app/actions/desks";
+import { ActionButton } from "@/components/ui/action-button";
+import { buttonClass } from "@/lib/button-class";
 
 export function SubscribeButton({
-  className,
-  label = "Subscribe — it's free",
+  deskId,
+  signedIn,
+  subscribed,
+  returnTo,
 }: {
-  className?: string;
-  label?: string;
+  deskId: string;
+  signedIn: boolean;
+  subscribed: boolean;
+  returnTo: string;
 }) {
-  const [subscribed, setSubscribed] = useState(false);
+  if (!signedIn) {
+    return (
+      <Link href={`/signin?next=${encodeURIComponent(returnTo)}`} className={buttonClass("primary", "px-5 py-3")}>
+        <Bell className="size-4" />
+        Sign in to subscribe
+      </Link>
+    );
+  }
 
   return (
-    <button
-      type="button"
-      onClick={() => setSubscribed((value) => !value)}
-      className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-[13px] font-semibold transition-all",
-        subscribed
-          ? "border border-border-strong bg-surface text-foreground"
-          : "bg-foreground text-background hover:opacity-90",
-        className,
-      )}
-      aria-pressed={subscribed}
+    <ActionButton
+      action={setSubscribed.bind(null, deskId, !subscribed)}
+      variant={subscribed ? "secondary" : "primary"}
+      className="px-5 py-3"
     >
       {subscribed ? <Check className="size-4 text-success" /> : <Bell className="size-4" />}
-      {subscribed ? "Subscribed · manage in settings" : label}
-    </button>
+      {subscribed ? "Subscribed · click to leave" : "Subscribe — it's free"}
+    </ActionButton>
   );
 }

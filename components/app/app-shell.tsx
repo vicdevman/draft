@@ -3,22 +3,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bell,
   Bookmark,
   Compass,
   Inbox,
   LayoutGrid,
   Plus,
-  Search,
   Settings,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { Logo } from "@/components/site/logo";
-import { desks } from "@/lib/demo-data";
+import { initials, plural } from "@/lib/format";
+import type { Desk } from "@/shared/types";
 import { cn } from "@/lib/utils";
 
 const navigation = [
-  { href: "/inbox", label: "Inbox", icon: Inbox, count: 2 },
+  { href: "/inbox", label: "Inbox", icon: Inbox },
   { href: "/desks", label: "My desks", icon: LayoutGrid },
   { href: "/discover", label: "Discover", icon: Compass },
   { href: "/saved", label: "Saved", icon: Bookmark },
@@ -36,9 +36,20 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  user,
+  desks,
+  unread,
+}: {
+  children: React.ReactNode;
+  user: { name: string; isAdmin: boolean };
+  desks: Pick<Desk, "id" | "title" | "status" | "visibility">[];
+  unread: number;
+}) {
   const pathname = usePathname();
-  const myDesks = desks.slice(0, 3);
+  const myDesks = desks.slice(0, 6);
+  const items = user.isAdmin ? [...navigation, { href: "/admin", label: "Admin", icon: ShieldCheck }] : navigation;
 
   return (
     <div className="flex min-h-dvh bg-background">
@@ -57,14 +68,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Plus className="size-4 text-primary" />
               New desk
             </span>
-            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-faint-foreground">
-              N
-            </kbd>
           </Link>
         </div>
 
         <nav className="mt-6 space-y-1 px-3">
-          {navigation.map((item) => {
+          {items.map((item) => {
             const active = isActive(pathname, item.href);
             return (
               <Link
@@ -84,9 +92,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   )}
                 />
                 <span className="flex-1">{item.label}</span>
-                {item.count ? (
+                {item.href === "/inbox" && unread ? (
                   <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                    {item.count}
+                    {unread}
                   </span>
                 ) : null}
               </Link>
@@ -143,13 +151,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-sidebar-accent"
           >
             <span className="flex size-8 items-center justify-center rounded-full bg-foreground text-[11px] font-semibold text-background">
-              TA
+              {initials(user.name)}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[12.5px] font-semibold text-foreground">
-                Tunde Adeyemi
+                {user.name}
               </span>
-              <span className="block text-[11px] text-faint-foreground">Free plan</span>
+              <span className="block text-[11px] text-faint-foreground">Beta</span>
             </span>
             <Settings className="size-3.5 text-faint-foreground" />
           </Link>
@@ -172,7 +180,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="flex size-8 items-center justify-center rounded-full bg-foreground text-[11px] font-semibold text-background"
             aria-label="Settings"
           >
-            TA
+            {initials(user.name)}
           </Link>
         </div>
       </div>
@@ -182,31 +190,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 hidden h-16 items-center justify-between border-b border-border/60 bg-background/80 px-8 backdrop-blur-xl lg:flex">
           <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
             <Sparkles className="size-3.5 text-primary" />
-            <span>2 briefs waiting</span>
-            <span className="text-border-strong">·</span>
-            <span>Next run in 14 hours</span>
+            <span>{unread ? `${plural(unread, "brief")} waiting` : "You are all caught up"}</span>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="flex w-64 items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-left text-[12.5px] text-faint-foreground transition-colors hover:border-border-strong"
-            >
-              <Search className="size-3.5" />
-              Search briefs, desks…
-              <kbd className="ml-auto rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
-                ⌘K
-              </kbd>
-            </button>
-            <Link
-              href="/notifications"
-              className="relative rounded-lg border border-border bg-surface p-2 text-muted-foreground transition-colors hover:text-foreground"
-              aria-label="Notifications"
-            >
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
-              <Bell className="size-4" />
-            </Link>
-          </div>
+          <Link
+            href="/settings#feedback"
+            className="rounded-lg border border-border bg-surface px-3 py-2 text-[12px] font-medium text-muted-foreground hover:text-foreground"
+          >
+            Send beta feedback
+          </Link>
         </header>
 
         <main className="flex-1 px-4 pb-24 pt-20 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">
